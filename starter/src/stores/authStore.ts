@@ -1,7 +1,8 @@
 import { create } from 'zustand';
-import { authStatus, getProfile, isAuthNetworkError, signIn } from '../services/authService';
+import { authStatus, getProfile, isAuthNetworkError, refreshSessionTokens, signIn } from '../services/authService';
 import type { AuthProfile } from '../services/authService';
 import { clearTokens, readTokens, saveTokens } from '../storage/authTokens';
+import type { StoredTokens } from '../storage/authTokens';
 
 type AuthStatus = 'restoring' | 'signedOut' | 'signedIn' | 'restoreError';
 
@@ -16,6 +17,38 @@ interface AuthStore {
 }
 
 const connectionError = 'No pudimos conectar con el servicio de acceso. Revisa tu conexión e inténtalo de nuevo.';
+
+function rejectedAccess(error: unknown): boolean {
+  const status = authStatus(error);
+  return status === 401 || status === 403;
+}
+
+async function restoreProfile(tokens: StoredTokens): Promise<AuthProfile | null> {
+  if (tokens.accessToken) {
+    try {
+      return await getProfile(tokens.accessToken);
+    } catch (error) {
+      if (!rejectedAccess(error)) throw error;
+    }
+  }
+
+  let renewed;
+  try {
+    renewed = await refreshSessionTokens(tokens.refreshToken);
+  } catch (error) {
+    if (authStatus(error) === 400 || rejectedAccess(error)) return null;
+    throw error;
+  }
+
+  // Conserva el par renovado aunque la consulta del perfil se interrumpa después.
+  await saveTokens(renewed);
+  try {
+    return await getProfile(renewed.accessToken);
+  } catch (error) {
+    if (rejectedAccess(error)) return null;
+    throw error;
+  }
+}
 
 export const useAuthStore = create<AuthStore>((set, get) => ({
   status: 'restoring',
@@ -52,8 +85,9 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
 
   async restoreSession() {
     const { isBusy, status } = get();
-    if (isBusy || (status !== 'restoring' && status !== 'restoreError')) return;
-    set({ status: 'restoring', isBusy: true, error: null });
+    if (isBusy || status === 'signedOut') return;
+    const checkingActiveSession = status === 'signedIn';
+    set({ status: checkingActiveSession ? 'signedIn' : 'restoring', isBusy: true, error: null });
 
     try {
       const tokens = await readTokens();
@@ -62,18 +96,17 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
         return;
       }
 
-      try {
-        const user = await getProfile(tokens.accessToken);
+      const user = await restoreProfile(tokens);
+      if (user) {
         set({ status: 'signedIn', user });
-      } catch (error) {
-        const statusCode = authStatus(error);
-        if (statusCode !== 401 && statusCode !== 403) throw error;
+      } else {
+        set({ status: 'restoring', user: null });
         await clearTokens();
         set({ status: 'signedOut', user: null, error: 'La sesión venció. Vuelve a iniciar sesión.' });
       }
     } catch (error) {
       set({
-        status: 'restoreError',
+        status: get().status === 'signedIn' ? 'signedIn' : 'restoreError',
         error: isAuthNetworkError(error) ? connectionError : 'No se pudo restaurar la sesión. Inténtalo de nuevo.',
       });
     } finally {

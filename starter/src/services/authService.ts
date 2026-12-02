@@ -40,3 +40,8 @@ export async function getProfile(accessToken: string): Promise<AuthProfile> {
   });
   return profileSchema.parse(data);
 }
+
+export async function refreshSessionTokens(refreshToken: string): Promise<AuthTokens> {
+  const { data } = await authClient.post<unknown>('/auth/refresh', { refreshToken });
+  return tokensSchema.parse(data);
+}
