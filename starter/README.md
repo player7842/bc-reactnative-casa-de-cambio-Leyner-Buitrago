@@ -1,4 +1,4 @@
-# Casa de Cambio — Semana 07 de persistencia local
+# Casa de Cambio — Semana 08 de autenticación
 
 **Bootcamp:** bc-reactnative · **Dominio:** Casa de cambio
 **Entidades del dominio:** currencies, transactions, rates, clients
@@ -7,10 +7,49 @@
 ## Descripción del dominio
 
 Una casa de cambio compra y vende divisas. La app muestra sus precios en COP, permite buscar y marcar
-divisas y conserva los formularios de creación y edición. En la semana 07 suma preferencias de lista,
-una copia del último listado disponible y un PIN de caja de demostración.
+divisas y conserva los formularios de creación y edición. La semana 08 agrega inicio de sesión y
+Perfil. Las preferencias, la caché del listado y el PIN de demostración siguen disponibles en la app.
 
-## Qué guarda la app
+## Inicio de sesión y restauración
+
+- Login valida usuario y contraseña con React Hook Form y Zod. DummyJSON verifica las credenciales
+  en `POST /auth/login`. El cliente de autenticación consulta `GET /auth/me` con el access token y
+  entrega a Perfil solamente el nombre y el correo. MockAPI sigue sirviendo las divisas con su propio
+  cliente de Axios.
+- SecureStore guarda el access token y el refresh token en dos claves de autenticación. Zustand
+  mantiene en memoria el estado de la sesión y los datos de Perfil. El PIN de caja tiene su propia
+  clave y las preferencias siguen en MMKV.
+- Al abrir la app aparece **Restaurando sesión…** mientras se comprueba si hay una sesión. El
+  navegador muestra Divisas, Guardadas, Ajustes y Perfil cuando el perfil se valida, o Login cuando
+  falta una sesión. Al entrar a Perfil se vuelve a comprobar el acceso.
+- Si DummyJSON rechaza un access token, la app intenta `POST /auth/refresh` una vez. Guarda el par
+  renovado y vuelve a consultar el perfil. Un rechazo definitivo borra ambos tokens y vuelve a
+  Login. Si falla la conexión, **Reintentar** permite recuperar la sesión guardada.
+- **Cerrar sesión** borra las dos claves de autenticación. El PIN y las preferencias permanecen
+  disponibles para la próxima sesión.
+
+[Proyecto de Semana 08](https://github.com/ergrato-dev/bc-reactnative/blob/main/bootcamp/week-08-autenticacion/3-proyecto/README.md) · [Rúbrica de Semana 08](https://github.com/ergrato-dev/bc-reactnative/blob/main/bootcamp/week-08-autenticacion/rubrica-evaluacion.md)
+
+## Demo de Semana 08
+
+1. Abre la app con el [cliente Android de desarrollo](#ejecutar-en-android). Pulsa **Iniciar sesión**
+   con los campos vacíos para ver la validación. Usa el usuario de prueba con una contraseña
+   incorrecta para comprobar el mensaje de DummyJSON.
+2. Entra con la cuenta pública de demostración `emilys` / `emilyspass`. Abre **Perfil** para ver
+   el nombre y el correo y recorre **Divisas**, **Guardadas** y **Ajustes**.
+3. Cierra el proceso de la app y vuelve a abrirla. Comprueba que vuelve a Divisas sin pedir las
+   credenciales. En una sesión guardada, si cortas Wi-Fi y datos antes de abrir, conserva la conexión
+   a Metro por ADB. Restaura la red y pulsa **Reintentar**.
+4. Pulsa **Cerrar sesión** en Perfil y vuelve a abrir la app. Debe mostrar Login. Después de entrar
+   de nuevo puedes comprobar que el PIN y las preferencias de Ajustes siguen guardados.
+
+| Login | Perfil | Divisas |
+|---|---|---|
+| ![Inicio de sesión de Casa de Cambio](screenshots/semana-08-login.png) | ![Perfil con nombre y correo de la cuenta de demostración](screenshots/semana-08-perfil.png) | ![Divisas y pestañas de la app con sesión](screenshots/semana-08-divisas.png) |
+
+## Persistencia de la Semana 07
+
+### Qué guarda la app
 
 | Almacenamiento | Dato | Flujo |
 |---|---|---|
@@ -40,7 +79,9 @@ pnpm start --dev-client --localhost
 ```
 
 Si eliges otro puerto para Metro, usa el mismo puerto en ambos extremos de `adb reverse`. La
-verificación estática se ejecuta con `pnpm exec tsc --noEmit` desde `starter`.
+verificación estática se ejecuta con `pnpm exec tsc --noEmit` desde `starter`. Para comprobar el
+empaquetado JavaScript de Android, ejecuta
+`pnpm exec expo export --platform android --output-dir .expo/week-08-export`.
 
 ### Compilación en este Windows
 
@@ -58,7 +99,7 @@ herramientas compatibles, ejecuta lo siguiente en **PowerShell como administrado
 New-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem' -Name LongPathsEnabled -Value 1 -PropertyType DWORD -Force
 ```
 
-## Guion de demostración
+## Guion de demostración de Semana 07
 
 1. **MMKV.** En Ajustes elige **Precio de venta**, **Descendente** y activa **Modo compacto**. En
    Divisas observa el orden y las tarjetas resumidas. Cierra la app, vuelve a abrirla y comprueba que
