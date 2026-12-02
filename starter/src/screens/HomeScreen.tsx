@@ -17,9 +17,11 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Currency } from '../types';
 import { useCurrencies } from '../hooks/useCurrencies';
+import { usePreferences } from '../hooks/usePreferences';
 import { ItemCard } from '../components/ItemCard';
 import { COLORS, TYPOGRAPHY, SPACING, RADIUS } from '../theme';
 import type { HomeStackParamList } from '../navigation/types';
+import { sortCurrencies } from '../utils/sortCurrencies';
 
 type HomeScreenNavigationProp = NativeStackNavigationProp<HomeStackParamList, 'HomeList'>;
 
@@ -39,6 +41,7 @@ function ItemSeparator(): React.JSX.Element {
 export function HomeScreen(): React.JSX.Element {
   const navigation = useNavigation<HomeScreenNavigationProp>();
   const [query, setQuery] = useState<string>('');
+  const { sortBy, sortOrder, compactMode } = usePreferences();
 
   // Datos del servidor con TanStack Query
   const { data, isLoading, isError, error, refetch, isRefetching } = useCurrencies();
@@ -46,16 +49,14 @@ export function HomeScreen(): React.JSX.Element {
   const filteredItems = useMemo<Currency[]>(() => {
     const list = data ?? [];
     const term = normalizeText(query);
-    if (term === '') {
-      return list;
-    }
-    return list.filter(
-      (c) =>
-        normalizeText(c.name).includes(term) ||
-        normalizeText(c.code).includes(term) ||
-        normalizeText(c.country).includes(term),
+    const matches = term === '' ? list : list.filter(
+      (currency) =>
+        normalizeText(currency.name).includes(term) ||
+        normalizeText(currency.code).includes(term) ||
+        normalizeText(currency.country).includes(term),
     );
-  }, [data, query]);
+    return sortCurrencies(matches, sortBy, sortOrder);
+  }, [data, query, sortBy, sortOrder]);
 
   const handleItemPress = useCallback(
     (item: Currency): void => {
@@ -96,8 +97,8 @@ export function HomeScreen(): React.JSX.Element {
   );
 
   const renderItem: ListRenderItem<Currency> = useCallback(
-    ({ item }) => <ItemCard item={item} onPress={handleItemPress} />,
-    [handleItemPress],
+    ({ item }) => <ItemCard item={item} onPress={handleItemPress} compact={compactMode} />,
+    [handleItemPress, compactMode],
   );
 
   // Estado de carga

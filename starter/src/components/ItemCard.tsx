@@ -16,6 +16,7 @@ import { useSavedStore } from '../stores/savedStore';
 interface ItemCardProps {
   item: Currency;
   onPress: (item: Currency) => void;
+  compact?: boolean;
 }
 
 /** Valores >= 100 sin decimales y con punto de miles; los menores, con 2 decimales */
@@ -26,7 +27,7 @@ export function formatCOP(value: number): string {
   return '$ ' + value.toFixed(2).replace('.', ',');
 }
 
-export function ItemCard({ item, onPress }: ItemCardProps): React.JSX.Element {
+export function ItemCard({ item, onPress, compact = false }: ItemCardProps): React.JSX.Element {
   // Selectores específicos: la tarjeta solo se re-renderiza si cambia SU estado de guardado
   const isSaved = useSavedStore((state) => state.savedIds.includes(item.id));
   const addItem = useSavedStore((state) => state.addItem);
@@ -42,16 +43,20 @@ export function ItemCard({ item, onPress }: ItemCardProps): React.JSX.Element {
 
   return (
     <Pressable
-      style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
+      style={({ pressed }) => [styles.card, compact && styles.compactCard, pressed && styles.cardPressed]}
       onPress={() => onPress(item)}
       accessibilityRole="button"
       accessibilityLabel={item.name}
     >
       <View style={styles.topRow}>
-        <Image source={{ uri: item.imageUri }} style={styles.flag} resizeMode="cover" />
+        <Image
+          source={{ uri: item.imageUri }}
+          style={[styles.flag, compact && styles.compactFlag]}
+          resizeMode="cover"
+        />
         <View style={styles.titleColumn}>
           <Text style={styles.itemName}>{item.name}</Text>
-          <Text style={styles.fieldText}>{item.country}</Text>
+          <Text style={styles.fieldText}>{compact ? `Venta ${formatCOP(item.sellRate)}` : item.country}</Text>
         </View>
         <View style={styles.badge}>
           <Text style={styles.badgeText}>{item.code}</Text>
@@ -70,17 +75,19 @@ export function ItemCard({ item, onPress }: ItemCardProps): React.JSX.Element {
         </Pressable>
       </View>
 
-      <View style={styles.ratesRow}>
-        <View style={styles.rateBox}>
-          <Text style={styles.rateLabel}>Compramos</Text>
-          <Text style={styles.rateValue}>{formatCOP(item.buyRate)}</Text>
+      {!compact && (
+        <View style={styles.ratesRow}>
+          <View style={styles.rateBox}>
+            <Text style={styles.rateLabel}>Compramos</Text>
+            <Text style={styles.rateValue}>{formatCOP(item.buyRate)}</Text>
+          </View>
+          <View style={styles.rateBox}>
+            <Text style={styles.rateLabel}>Vendemos</Text>
+            <Text style={styles.rateValue}>{formatCOP(item.sellRate)}</Text>
+          </View>
+          <Text style={[styles.trendText, TREND_TEXT[item.trend]]}>{TREND_LABEL[item.trend]}</Text>
         </View>
-        <View style={styles.rateBox}>
-          <Text style={styles.rateLabel}>Vendemos</Text>
-          <Text style={styles.rateValue}>{formatCOP(item.sellRate)}</Text>
-        </View>
-        <Text style={[styles.trendText, TREND_TEXT[item.trend]]}>{TREND_LABEL[item.trend]}</Text>
-      </View>
+      )}
     </Pressable>
   );
 }
@@ -99,6 +106,7 @@ const styles = StyleSheet.create({
   cardPressed: {
     backgroundColor: COLORS.surfaceAlt,
   },
+  compactCard: { paddingVertical: SPACING.sm },
   topRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -109,6 +117,7 @@ const styles = StyleSheet.create({
     height: 32,
     borderRadius: RADIUS.sm,
   },
+  compactFlag: { width: 36, height: 24 },
   titleColumn: {
     flex: 1,
   },
