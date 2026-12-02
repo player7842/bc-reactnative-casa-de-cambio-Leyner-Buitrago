@@ -9,6 +9,7 @@ import { DetailScreen } from '../screens/DetailScreen';
 import { CreateScreen } from '../screens/CreateScreen';
 import { EditScreen } from '../screens/EditScreen';
 import { SavedScreen } from '../screens/SavedScreen';
+import { SettingsScreen } from '../screens/SettingsScreen';
 import { useSavedStore } from '../stores/savedStore';
 import { COLORS, TYPOGRAPHY } from '../theme';
 import type { HomeStackParamList, RootTabParamList } from './types';
@@ -78,15 +79,13 @@ export function RootNavigator(): React.JSX.Element {
     <Tab.Navigator
       screenOptions={({ route }) => ({
         tabBarIcon: ({ focused, color, size }) => {
-          const iconName: keyof typeof Ionicons.glyphMap =
-            route.name === 'Home'
-              ? focused
-                ? 'swap-horizontal'
-                : 'swap-horizontal-outline'
-              : focused
-                ? 'bookmark'
-                : 'bookmark-outline';
-          return <Ionicons name={iconName} size={size} color={color} />;
+          const icons = {
+            Home: ['swap-horizontal', 'swap-horizontal-outline'],
+            Saved: ['bookmark', 'bookmark-outline'],
+            Settings: ['settings', 'settings-outline'],
+          } as const;
+          const [activeIcon, inactiveIcon] = icons[route.name];
+          return <Ionicons name={focused ? activeIcon : inactiveIcon} size={size} color={color} />;
         },
         tabBarActiveTintColor: COLORS.primary,
         tabBarInactiveTintColor: COLORS.textSecondary,
@@ -119,6 +118,7 @@ export function RootNavigator(): React.JSX.Element {
           },
         }}
       />
+      <Tab.Screen name="Settings" component={SettingsScreen} options={{ title: 'Ajustes' }} />
     </Tab.Navigator>
   );
 }

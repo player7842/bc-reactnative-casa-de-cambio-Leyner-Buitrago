@@ -6,6 +6,7 @@ export type RootTabParamList = {
   Home: undefined;
   // Pestaña de divisas guardadas (ids en el store Zustand)
   Saved: undefined;
+  Settings: undefined;
 };
 
 // Pantallas del Stack anidado dentro de la pestaña Home
