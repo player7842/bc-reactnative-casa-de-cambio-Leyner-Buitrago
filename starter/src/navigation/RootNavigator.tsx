@@ -1,5 +1,6 @@
-import React from 'react';
-import { Pressable } from 'react-native';
+import React, { useEffect } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, Text } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
@@ -10,9 +11,12 @@ import { CreateScreen } from '../screens/CreateScreen';
 import { EditScreen } from '../screens/EditScreen';
 import { SavedScreen } from '../screens/SavedScreen';
 import { SettingsScreen } from '../screens/SettingsScreen';
+import { LoginScreen } from '../screens/LoginScreen';
+import { ProfileScreen } from '../screens/ProfileScreen';
+import { useAuthStore } from '../stores/authStore';
 import { useSavedStore } from '../stores/savedStore';
-import { COLORS, TYPOGRAPHY } from '../theme';
-import type { HomeStackParamList, RootTabParamList } from './types';
+import { COLORS, RADIUS, SPACING, TYPOGRAPHY } from '../theme';
+import type { HomeStackParamList, RootTabParamList, SessionStackParamList } from './types';
 
 // ============================================
 // STACK INTERNO — para la pestaña Home
@@ -71,7 +75,7 @@ function HomeStackNavigator(): React.JSX.Element {
 // ============================================
 const Tab = createBottomTabNavigator<RootTabParamList>();
 
-export function RootNavigator(): React.JSX.Element {
+function AppNavigator(): React.JSX.Element {
   // Selector específico: solo se re-renderiza cuando cambia la CANTIDAD de guardadas
   const savedCount = useSavedStore((state) => state.savedIds.length);
 
@@ -83,6 +87,7 @@ export function RootNavigator(): React.JSX.Element {
             Home: ['swap-horizontal', 'swap-horizontal-outline'],
             Saved: ['bookmark', 'bookmark-outline'],
             Settings: ['settings', 'settings-outline'],
+            Profile: ['person-circle', 'person-circle-outline'],
           } as const;
           const [activeIcon, inactiveIcon] = icons[route.name];
           return <Ionicons name={focused ? activeIcon : inactiveIcon} size={size} color={color} />;
@@ -119,6 +124,63 @@ export function RootNavigator(): React.JSX.Element {
         }}
       />
       <Tab.Screen name="Settings" component={SettingsScreen} options={{ title: 'Ajustes' }} />
+      <Tab.Screen name="Profile" component={ProfileScreen} options={{ title: 'Perfil' }} />
     </Tab.Navigator>
   );
 }
+
+const SessionStack = createNativeStackNavigator<SessionStackParamList>();
+
+export function RootNavigator(): React.JSX.Element {
+  const status = useAuthStore((state) => state.status);
+  const error = useAuthStore((state) => state.error);
+  const restoreSession = useAuthStore((state) => state.restoreSession);
+
+  useEffect(() => {
+    void restoreSession();
+  }, [restoreSession]);
+
+  if (status === 'restoring' || status === 'restoreError') {
+    return (
+      <SafeAreaView style={styles.sessionStatus}>
+        {status === 'restoring' ? (
+          <>
+            <ActivityIndicator size="large" color={COLORS.primary} />
+            <Text style={styles.statusText}>Restaurando sesión…</Text>
+          </>
+        ) : (
+          <>
+            <Text accessibilityLiveRegion="polite" style={styles.statusText}>{error}</Text>
+            <Pressable accessibilityRole="button" onPress={() => { void restoreSession(); }} style={styles.retry}>
+              <Text style={styles.retryText}>Reintentar</Text>
+            </Pressable>
+          </>
+        )}
+      </SafeAreaView>
+    );
+  }
+
+  return (
+    <SessionStack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: COLORS.background } }}>
+      {status === 'signedIn' ? (
+        <SessionStack.Screen name="App" component={AppNavigator} />
+      ) : (
+        <SessionStack.Screen name="Login" component={LoginScreen} />
+      )}
+    </SessionStack.Navigator>
+  );
+}
+
+const styles = StyleSheet.create({
+  sessionStatus: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: SPACING.xl,
+    gap: SPACING.base,
+    backgroundColor: COLORS.background,
+  },
+  statusText: { color: COLORS.textPrimary, textAlign: 'center', fontSize: TYPOGRAPHY.size.base },
+  retry: { backgroundColor: COLORS.primary, padding: SPACING.md, borderRadius: RADIUS.md },
+  retryText: { color: COLORS.background, fontWeight: TYPOGRAPHY.weight.bold },
+});
