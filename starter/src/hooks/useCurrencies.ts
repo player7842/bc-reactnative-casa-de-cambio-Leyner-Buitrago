@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '../services/api';
+import { readCurrencyCache, writeCurrencyCache } from '../storage/currencyCache';
 import type { CreateCurrencyPayload, Currency, Trend } from '../types';
 
 // ============================================================
@@ -23,13 +24,35 @@ function normalizeCurrency(raw: Currency): Currency {
 // useCurrencies — obtener la lista de divisas (useQuery)
 // ============================================================
 export function useCurrencies() {
-  return useQuery<Currency[]>({
+  const server = useQuery<Currency[]>({
     queryKey: CURRENCIES_QUERY_KEY,
-    queryFn: async () => {
-      const { data } = await apiClient.get<Currency[]>('/currencies');
-      return data.map(normalizeCurrency);
+    queryFn: async ({ signal }) => {
+      const { data } = await apiClient.get<Currency[]>('/currencies', { signal });
+      const list = data.map(normalizeCurrency);
+      await writeCurrencyCache(list).catch(() => {
+        if (__DEV__) console.warn('No se pudo guardar la caché de divisas.');
+      });
+      return list;
     },
   });
+
+  const shouldReadCache = server.isError && server.data === undefined;
+  const cache = useQuery({
+    queryKey: ['currencies-offline-cache'],
+    queryFn: readCurrencyCache,
+    enabled: shouldReadCache,
+    networkMode: 'always',
+    staleTime: 0,
+  });
+
+  // Conserva el respaldo visible mientras se reintenta la consulta al servidor.
+  const data = server.data ?? cache.data ?? undefined;
+  return {
+    ...server,
+    data,
+    isLoading: data === undefined && (server.isLoading || (shouldReadCache && cache.isLoading)),
+    isOffline: data !== undefined && (server.isError || server.data === undefined),
+  };
 }
 
 // ============================================================

@@ -44,7 +44,7 @@ export function HomeScreen(): React.JSX.Element {
   const { sortBy, sortOrder, compactMode } = usePreferences();
 
   // Datos del servidor con TanStack Query
-  const { data, isLoading, isError, error, refetch, isRefetching } = useCurrencies();
+  const { data, isLoading, isError, error, isFetching, isOffline, refetch } = useCurrencies();
 
   const filteredItems = useMemo<Currency[]>(() => {
     const list = data ?? [];
@@ -138,6 +138,11 @@ export function HomeScreen(): React.JSX.Element {
       <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
         <View style={styles.inner}>
           <View style={styles.header}>
+            {isOffline && (
+              <Text accessibilityLiveRegion="polite" style={styles.offlineNotice}>
+                Sin conexión con la API. Mostrando el último listado disponible.
+              </Text>
+            )}
             <Text style={styles.subtitle}>
               {filteredItems.length} de {data?.length ?? 0} divisas · precios en COP
             </Text>
@@ -168,7 +173,7 @@ export function HomeScreen(): React.JSX.Element {
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="on-drag"
             // Pull-to-refresh: vuelve a pedir la lista al servidor
-            refreshing={isRefetching}
+            refreshing={isFetching}
             onRefresh={() => {
               void refetch();
             }}
@@ -183,6 +188,14 @@ const styles = StyleSheet.create({
   kvContainer: { flex: 1, backgroundColor: COLORS.background },
   inner: { flex: 1 },
   header: { paddingHorizontal: SPACING.base, paddingTop: SPACING.md },
+  offlineNotice: {
+    color: COLORS.warning,
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.md,
+    padding: SPACING.md,
+    marginBottom: SPACING.sm,
+    fontSize: TYPOGRAPHY.size.sm,
+  },
   subtitle: { fontSize: TYPOGRAPHY.size.sm, color: COLORS.textSecondary },
   searchContainer: {
     paddingHorizontal: SPACING.base,

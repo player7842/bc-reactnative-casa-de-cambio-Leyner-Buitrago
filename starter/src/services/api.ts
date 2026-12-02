@@ -21,8 +21,12 @@ export const apiClient = axios.create({
 apiClient.interceptors.response.use(
   (response) => response,
   (error: unknown) => {
-    if (__DEV__ && axios.isAxiosError(error)) {
-      console.error('[API Error]', error.response?.status, error.config?.url);
+    if (__DEV__ && axios.isAxiosError(error) && !axios.isCancel(error)) {
+      if (error.response) {
+        console.error('[API Error]', error.response.status, error.config?.url);
+      } else {
+        console.debug('[API Error]', error.code ?? error.message, error.config?.url);
+      }
     }
     return Promise.reject(error);
   },
