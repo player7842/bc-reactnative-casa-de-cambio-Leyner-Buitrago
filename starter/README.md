@@ -1,4 +1,4 @@
-# Casa de Cambio — Semana 06 (Formularios con React Hook Form y Zod)
+# Casa de Cambio — Semana 07 de persistencia local
 
 **Bootcamp:** bc-reactnative · **Dominio:** Casa de cambio
 **Entidades del dominio:** currencies, transactions, rates, clients
@@ -6,9 +6,76 @@
 
 ## Descripción del dominio
 
-Una casa de cambio compra y vende divisas. En esta semana la app suma formularios validados para
-**crear** y **editar** una divisa (nombre, código, país, bandera y precios de compra y venta) conectados
-a la API de la semana 5.
+Una casa de cambio compra y vende divisas. La app muestra sus precios en COP, permite buscar y marcar
+divisas y conserva los formularios de creación y edición. En la semana 07 suma preferencias de lista,
+una copia del último listado disponible y un PIN de caja de demostración.
+
+## Qué guarda la app
+
+| Almacenamiento | Dato | Flujo |
+|---|---|---|
+| MMKV | Criterio de orden, dirección y modo compacto | `usePreferences` escribe al cambiar cada control. Divisas aplica el orden a los resultados de búsqueda y pasa el modo a `ItemCard`. |
+| AsyncStorage | Último listado de divisas recibido de MockAPI | `useCurrencies` consulta con TanStack Query y guarda el listado normalizado. Si falla la consulta, usa la copia local disponible y Divisas muestra un aviso. |
+| Expo SecureStore | PIN de caja de demostración | `useLocalPin` guarda, comprueba la existencia y borra el PIN. Ajustes usa un campo oculto al escribir y muestra solo el estado del PIN almacenado. |
+
+## Ejecutar en Android
+
+Abre el emulador y ejecuta desde `starter`. MMKV necesita un cliente de desarrollo con sus módulos
+nativos compilados.
+
+```powershell
+Set-Location C:\w7\starter
+pnpm install --frozen-lockfile
+$adb = Join-Path $env:ANDROID_HOME 'platform-tools\adb.exe'
+& $adb devices -l
+pnpm run android
+```
+
+Con el cliente de desarrollo ya instalado, inicia Metro para probar cambios de TypeScript. Abre Casa
+de Cambio desde el cliente y, para la prueba offline, usa la conexión local de ADB a Metro.
+
+```powershell
+& $adb reverse tcp:8081 tcp:8081
+pnpm start --dev-client --localhost
+```
+
+Si eliges otro puerto para Metro, usa el mismo puerto en ambos extremos de `adb reverse`. La
+verificación estática se ejecuta con `pnpm exec tsc --noEmit` desde `starter`.
+
+### Compilación en este Windows
+
+CMake 3.31.6, seleccionado con `android.cmakeVersion=3.31.6` en
+`%USERPROFILE%\.gradle\gradle.properties`, permitió superar el bucle de regeneración de Ninja. El
+último build nativo también necesitó dos ajustes temporales para acortar rutas. Se usó
+`expo.android.cmakeObjectPathMax=240` para los archivos objeto y `android/build/cxx-mmkv` como carpeta
+de compilación de MMKV. El detalle está en el registro local `build-android-cmake-3316.log`.
+
+En la máquina de prueba, `LongPathsEnabled` estaba en `0`. Para habilitar las rutas largas en las
+herramientas compatibles, ejecuta lo siguiente en **PowerShell como administrador** y reinicia Windows.
+[Documentación de Microsoft](https://learn.microsoft.com/en-us/windows/win32/fileio/maximum-file-path-limitation)
+
+```powershell
+New-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem' -Name LongPathsEnabled -Value 1 -PropertyType DWORD -Force
+```
+
+## Guion de demostración
+
+1. **MMKV.** En Ajustes elige **Precio de venta**, **Descendente** y activa **Modo compacto**. En
+   Divisas observa el orden y las tarjetas resumidas. Cierra la app, vuelve a abrirla y comprueba que
+   siguen aplicadas las tres preferencias.
+2. **AsyncStorage.** Abre Divisas con conexión y espera el listado. Desactiva Wi-Fi y datos móviles
+   del emulador, conserva la conexión local a Metro y vuelve a abrir la app. Comprueba el aviso y el
+   listado guardado. Para probar el otro caso, usa una instalación sin descarga previa y abre Divisas
+   sin red para ver el error y el botón **Reintentar**.
+3. **SecureStore.** En Ajustes escribe un PIN de demostración de cuatro dígitos y guárdalo. Vuelve a
+   abrir la app y comprueba **PIN guardado**. Pulsa **Borrar PIN**, reinicia otra vez y comprueba
+   **Sin PIN guardado**.
+
+| Ajustes y estado del PIN | Lista compacta | Caché sin conexión |
+|---|---|---|
+| ![Preferencias y PIN guardado](screenshots/semana-07-ajustes-pin.png) | ![Tarjetas compactas ordenadas por precio](screenshots/semana-07-lista-compacta.png) | ![Listado de caché con aviso offline](screenshots/semana-07-cache-offline.png) |
+
+[Proyecto de referencia](https://github.com/ergrato-dev/bc-reactnative/blob/main/bootcamp/week-07-persistencia_local/3-proyecto/README.md) · [Rúbrica de Semana 07](https://github.com/ergrato-dev/bc-reactnative/blob/main/bootcamp/week-07-persistencia_local/rubrica-evaluacion.md)
 
 ## Implementación de la semana 6
 
@@ -35,19 +102,8 @@ a la API de la semana 5.
 | Precio de compra | número mayor que 0 (`z.coerce.number()`) |
 | Precio de venta | número mayor que 0 y no menor al precio de compra |
 
-## Capturas
+### Capturas de la semana 6
 
 | Errores de validación | Editar divisa | Lista actualizada |
 |---|---|---|
 | ![Errores](screenshots/semana-06-errores.png) | ![Editar](screenshots/semana-06-editar.png) | ![Lista](screenshots/semana-06-lista.png) |
-
-## Cómo ejecutar
-
-1. En `src/services/api.ts`, cambia `API_BASE_URL` por la URL base de tu proyecto en MockAPI.
-2. Luego:
-
-```bash
-cd starter
-pnpm install
-pnpm start
-```
